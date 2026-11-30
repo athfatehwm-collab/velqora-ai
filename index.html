@@ -1,157 +1,335 @@
-
 <!DOCTYPE html>
 <html lang="ms">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>VELQORA AI</title>
-<style>
-* { box-sizing: border-box; }
-body {
-  background: #101014;
-  color: white;
-  font-family: Arial, sans-serif;
-  margin: 0;
-  padding: 20px;
-}
-header {
-  font-size: 23px;
-  font-weight: bold;
-  color: #a78bfa;
-}
-h1 { text-align: center; }
-#chat {
-  max-width: 750px;
-  margin: 40px auto;
-  padding-bottom: 100px;
-}
-.message {
-  padding: 15px;
-  margin: 12px 0;
-  border-radius: 16px;
-  background: #22222b;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-.user { background: #45318a; }
-form {
-  position: fixed;
-  bottom: 0;
-  left: 0;
-  width: 100%;
-  display: flex;
-  padding: 15px;
-  gap: 10px;
-  background: #101014;
-}
-input {
-  flex: 1;
-  min-width: 0;
-  padding: 16px;
-  border-radius: 20px;
-  background: #25252e;
-  color: white;
-  border: 1px solid #454550;
-}
-button {
-  background: #7c3aed;
-  color: white;
-  border: none;
-  padding: 15px;
-  border-radius: 20px;
-}
-button:disabled { opacity: .5; }
-#status {
-  text-align: center;
-  color: #aaa;
-  font-size: 13px;
-}
-</style>
-</head>
-<body>
-<header>◈ VELQORA AI</header>
-<div id="chat">
-<h1>How can I help you?</h1>
-<p id="status">Ask me anything.</p>
-</div>
-<form id="form">
-<input id="question" placeholder="Ask VELQORA AI..." autocomplete="off" required>
-<button id="send">➤</button>
-</form>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>VELQORA AI</title>
+  <meta name="theme-color" content="#0f0f14" />
 
-<script type="module">
-const chat = document.getElementById("chat");
-const status = document.getElementById("status");
-const question = document.getElementById("question");
-const send = document.getElementById("send");
-
-let engine;
-let history = [{
-  role: "system",
-  content: "You are VELQORA AI, a helpful assistant. Reply in the user's language. Be accurate and admit uncertainty."
-}];
-
-function addMessage(text, user = false) {
-  const div = document.createElement("div");
-  div.className = user ? "message user" : "message";
-  div.textContent = text;
-  chat.appendChild(div);
-  window.scrollTo(0, document.body.scrollHeight);
-  return div;
-}
-
-document.getElementById("form").onsubmit = async (e) => {
-  e.preventDefault();
-  const text = question.value.trim();
-  if (!text) return;
-  question.value = "";
-  send.disabled = true;
-  addMessage(text, true);
-  const reply = addMessage("Loading AI...");
-
-  try {
-    if (!engine) {
-      if (!navigator.gpu) {
-        throw new Error("WebGPU tidak disokong.");
-      }
-
-      const { CreateMLCEngine } = await import(
-        "https://cdn.jsdelivr.net/npm/@mlc-ai/web-llm@0.2.89/lib/index.js"
-      );
-
-      engine = await CreateMLCEngine(
-        "Qwen2.5-0.5B-Instruct-q4f16_1-MLC",
-        {
-          initProgressCallback: (p) => {
-            status.textContent =
-              "Loading: " + Math.round(p.progress * 100) + "%";
-          }
-        }
-      );
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
     }
 
-    status.textContent = "VELQORA AI Online";
-    const messages = [...history, {
-      role: "user", content: text
-    }];
+    body {
+      background: #0b0b12;
+      color: white;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
 
-    const result = await engine.chat.completions.create({
-      messages,
-      max_tokens: 512
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 10;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 14px 16px;
+      background: rgba(12, 12, 18, 0.92);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid rgba(255,255,255,0.08);
+    }
+
+    .logo-box {
+      width: 42px;
+      height: 42px;
+      border-radius: 14px;
+      background: linear-gradient(135deg, #5b21b6, #a855f7);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 22px;
+      font-weight: 700;
+      box-shadow: 0 0 18px rgba(168,85,247,0.35);
+      flex-shrink: 0;
+    }
+
+    .brand {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .brand h1 {
+      font-size: 18px;
+      font-weight: 700;
+      letter-spacing: 0.3px;
+    }
+
+    .brand p {
+      font-size: 12px;
+      color: #a1a1aa;
+      margin-top: 2px;
+    }
+
+    #chat {
+      flex: 1;
+      overflow-y: auto;
+      padding: 18px 14px 120px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      scroll-behavior: smooth;
+      background:
+        radial-gradient(circle at top, rgba(124,58,237,0.16), transparent 30%),
+        #0b0b12;
+    }
+
+    .welcome {
+      text-align: center;
+      color: #d4d4d8;
+      margin-top: 30px;
+      margin-bottom: 8px;
+    }
+
+    .welcome h2 {
+      font-size: 28px;
+      margin-bottom: 8px;
+    }
+
+    .welcome p {
+      color: #a1a1aa;
+      font-size: 14px;
+    }
+
+    .row {
+      display: flex;
+      width: 100%;
+    }
+
+    .row.user {
+      justify-content: flex-end;
+    }
+
+    .row.bot {
+      justify-content: flex-start;
+    }
+
+    .bubble {
+      max-width: 82%;
+      padding: 12px 15px;
+      border-radius: 20px;
+      line-height: 1.45;
+      font-size: 15px;
+      white-space: pre-wrap;
+      word-wrap: break-word;
+      box-shadow: 0 6px 18px rgba(0,0,0,0.18);
+    }
+
+    .user .bubble {
+      background: linear-gradient(135deg, #7c3aed, #9333ea);
+      color: white;
+      border-bottom-right-radius: 6px;
+    }
+
+    .bot .bubble {
+      background: #1b1b24;
+      color: #f4f4f5;
+      border: 1px solid rgba(255,255,255,0.06);
+      border-bottom-left-radius: 6px;
+    }
+
+    .typing {
+      opacity: 0.8;
+      font-style: italic;
+      color: #c4b5fd;
+    }
+
+    .composer-wrap {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      padding: 12px 12px 18px;
+      background: linear-gradient(to top, #0b0b12 70%, rgba(11,11,18,0));
+    }
+
+    .composer {
+      display: flex;
+      align-items: flex-end;
+      gap: 10px;
+      background: #14141d;
+      border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 28px;
+      padding: 10px 10px 10px 14px;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.25);
+    }
+
+    textarea {
+      flex: 1;
+      background: transparent;
+      border: none;
+      outline: none;
+      color: white;
+      resize: none;
+      font-size: 15px;
+      max-height: 120px;
+      min-height: 24px;
+      line-height: 1.45;
+    }
+
+    textarea::placeholder {
+      color: #8e8ea0;
+    }
+
+    .send-btn {
+      width: 46px;
+      height: 46px;
+      border: none;
+      border-radius: 50%;
+      background: linear-gradient(135deg, #7c3aed, #a855f7);
+      color: white;
+      font-size: 18px;
+      cursor: pointer;
+      flex-shrink: 0;
+      box-shadow: 0 6px 18px rgba(124,58,237,0.35);
+    }
+
+    .send-btn:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+
+    .footer-note {
+      text-align: center;
+      color: #71717a;
+      font-size: 12px;
+      margin-top: 8px;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="topbar">
+    <div class="logo-box">V</div>
+    <div class="brand">
+      <h1>VELQORA AI</h1>
+      <p id="status">Smart assistant • Online</p>
+    </div>
+  </div>
+
+  <div id="chat">
+    <div class="welcome" id="welcome">
+      <h2>Hi, saya VELQORA AI</h2>
+      <p>Tanya apa sahaja. Saya akan bantu sebaik mungkin.</p>
+    </div>
+  </div>
+
+  <div class="composer-wrap">
+    <form id="form" class="composer">
+      <textarea id="question" rows="1" placeholder="Message VELQORA AI..." required></textarea>
+      <button id="send" class="send-btn" type="submit">➤</button>
+    </form>
+    <div class="footer-note">VELQORA AI may make mistakes.</div>
+  </div>
+
+  <script type="module">
+    const chat = document.getElementById("chat");
+    const statusEl = document.getElementById("status");
+    const form = document.getElementById("form");
+    const question = document.getElementById("question");
+    const send = document.getElementById("send");
+    const welcome = document.getElementById("welcome");
+
+    let engine;
+    let history = [
+      {
+        role: "system",
+        content: "You are VELQORA AI, a smart, friendly and helpful AI assistant. Reply in the user's language. Keep answers clear, useful and natural. If asked who you are, say you are VELQORA AI."
+      }
+    ];
+
+    function autoGrow(el) {
+      el.style.height = "24px";
+      el.style.height = (el.scrollHeight) + "px";
+    }
+
+    question.addEventListener("input", () => autoGrow(question));
+
+    function addMessage(text, role = "bot") {
+      if (welcome) welcome.style.display = "none";
+
+      const row = document.createElement("div");
+      row.className = `row ${role}`;
+
+      const bubble = document.createElement("div");
+      bubble.className = "bubble";
+      bubble.textContent = text;
+
+      row.appendChild(bubble);
+      chat.appendChild(row);
+      chat.scrollTop = chat.scrollHeight;
+
+      return bubble;
+    }
+
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const text = question.value.trim();
+      if (!text) return;
+
+      addMessage(text, "user");
+      question.value = "";
+      autoGrow(question);
+      send.disabled = true;
+
+      const replyBubble = addMessage("VELQORA AI sedang berfikir...", "bot");
+      replyBubble.classList.add("typing");
+
+      try {
+        if (!engine) {
+          if (!navigator.gpu) {
+            throw new Error("Telefon/browser ini belum menyokong WebGPU. Sebab itu AI mungkin tak boleh jalan dengan baik.");
+          }
+
+          statusEl.textContent = "Memuatkan AI...";
+
+          const { CreateMLCEngine } = await import(
+            "https://cdn.jsdelivr.net/npm/@mlc-ai/web-llm@0.2.89/lib/index.js"
+          );
+
+          engine = await CreateMLCEngine(
+            "Qwen2.5-0.5B-Instruct-q4f16_1-MLC",
+            {
+              initProgressCallback: (progress) => {
+                statusEl.textContent = "Loading AI: " + Math.round(progress.progress * 100) + "%";
+              }
+            }
+          );
+        }
+
+        statusEl.textContent = "VELQORA AI • Online";
+
+        const messages = [
+          ...history,
+          { role: "user", content: text }
+        ];
+
+        const result = await engine.chat.completions.create({
+          messages,
+          max_tokens: 300
+        });
+
+        const answer = result.choices[0].message.content || "Maaf, saya tak dapat jawab sekarang.";
+        replyBubble.classList.remove("typing");
+        replyBubble.textContent = answer;
+
+        history = [
+          ...messages,
+          { role: "assistant", content: answer }
+        ];
+      } catch (error) {
+        replyBubble.classList.remove("typing");
+        replyBubble.textContent = "Ralat: " + error.message;
+        statusEl.textContent = "AI ada masalah";
+      } finally {
+        send.disabled = false;
+      }
     });
-
-    const answer = result.choices[0].message.content;
-    reply.textContent = answer;
-    history = [...messages, {
-      role: "assistant", content: answer
-    }];
-  } catch (error) {
-    reply.textContent = "Ralat: " + error.message;
-    status.textContent = "AI belum tersedia.";
-  } finally {
-    send.disabled = false;
-  }
-};
-</script>
+  </script>
 </body>
 </html>
