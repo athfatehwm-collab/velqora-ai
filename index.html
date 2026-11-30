@@ -281,49 +281,43 @@
       replyBubble.classList.add("typing");
 
       try {
-        if (!engine) {
-          if (!navigator.gpu) {
-            throw new Error("Telefon/browser ini belum menyokong WebGPU. Sebab itu AI mungkin tak boleh jalan dengan baik.");
-          }
+const messages = [
+  ...history,
+  { role: "user", content: text }
+];
 
-          statusEl.textContent = "Memuatkan AI...";
+statusEl.textContent = "VELQORA AI • Online";
 
-          const { CreateMLCEngine } = await import(
-            "https://cdn.jsdelivr.net/npm/@mlc-ai/web-llm@0.2.89/lib/index.js"
-          );
+const response = await fetch(
+  "https://velqora-api.ath-fatehwm.workers.dev",
+  {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json"
+    },
+    body: JSON.stringify({ messages })
+  }
+);
 
-          engine = await CreateMLCEngine(
-            "Qwen2.5-1.5B-Instruct-q4f16_1-MLC",
-            {
-              initProgressCallback: (progress) => {
-                statusEl.textContent = "Loading AI: " + Math.round(progress.progress * 100) + "%";
-              }
-            }
-          );
-        }
-
-        statusEl.textContent = "VELQORA AI • Online";
-
-        const messages = [
-          ...history,
-          { role: "user", content: text }
-        ];
-
-       const stream = await engine.chat.completions.create({
-  messages,
-  stream: true,
-  max_tokens: 300
-});
-
-let answer = "";
-replyBubble.classList.remove("typing");
-replyBubble.textContent = "";
-
-for await (const chunk of stream) {
-  answer += chunk.choices[0]?.delta?.content || "";
-  replyBubble.textContent = answer;
-  chat.scrollTop = chat.scrollHeight;
+if (!response.ok) {
+  throw new Error("AI connection failed");
 }
+
+const data = await response.json();
+
+const answer =
+  data.choices?.[0]?.message?.content ||
+  data.reply ||
+  data.response ||
+  data.answer;
+
+if (!answer) {
+  throw new Error("Tiada jawapan daripada AI");
+}
+
+replyBubble.classList.remove("typing");
+replyBubble.textContent = answer;
+chat.scrollTop = chat.scrollHeight;
 
         history = [
           ...messages,
