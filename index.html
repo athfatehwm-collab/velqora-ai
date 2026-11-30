@@ -309,14 +309,21 @@
           { role: "user", content: text }
         ];
 
-        const result = await engine.chat.completions.create({
-          messages,
-          max_tokens: 300
-        });
+       const stream = await engine.chat.completions.create({
+  messages,
+  stream: true,
+  max_tokens: 300
+});
 
-        const answer = result.choices[0].message.content || "Maaf, saya tak dapat jawab sekarang.";
-        replyBubble.classList.remove("typing");
-        replyBubble.textContent = answer;
+let answer = "";
+replyBubble.classList.remove("typing");
+replyBubble.textContent = "";
+
+for await (const chunk of stream) {
+  answer += chunk.choices[0]?.delta?.content || "";
+  replyBubble.textContent = answer;
+  chat.scrollTop = chat.scrollHeight;
+}
 
         history = [
           ...messages,
